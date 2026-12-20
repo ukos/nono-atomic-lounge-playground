@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ATOMIC LOUNGE — Form Follows Orbit</title>
+<style>
+  :root {
+    --mustard: #e6b85c;
+    --teal: #2d6f73;
+    --coral: #d96b52;
+    --cream: #f4ead5;
+    --walnut: #5a3e2b;
+    --ink: #1e2324;
+    --ok: #2ea878;
+    --warn: #e09f3e;
+    --bad: #c94a38;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #1b2224;
+    color: var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 10px;
+  }
+  .app {
+    width: min(1160px, 100%);
+    background: var(--cream);
+    border: 4px solid var(--mustard);
+    border-radius: 16px;
+    padding: 12px;
+    display: grid;
+    gap: 10px;
+    box-shadow: 0 20px 44px rgba(0,0,0,.45);
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 2px solid rgba(30,35,36,.14);
+    padding-bottom: 8px;
+  }
+  .title h1 { margin: 0; font-size: 18px; letter-spacing: .06em; }
+  .title small { color: #595246; letter-spacing: .1em; font-size: 10px; }
+  .bar-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  select, button {
+    font: inherit;
+    font-size: 12px;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    padding: 5px 9px;
+    background: #fffaf0;
+    color: var(--ink);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--coral); color: #fff; font-weight: 700; }
+  button.teal { background: var(--teal); color: #fff; font-weight: 700; }
+  button.active { background: var(--mustard); font-weight: 700; }
+
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    gap: 10px;
+  }
+  .stage-wrap {
+    background: #ebdcb9;
+    border: 2px solid #b8a378;
+    border-radius: 12px;
+    padding: 6px;
+    position: relative;
+  }
+  canvas {
+    width: 100%;
+    height: 460px;
+    display: block;
+    border-radius: 8px;
+    background: #f3c978;
+    touch-action: none;
+  }
+  .hud {
+    background: #fff8ea;
+    border: 2px solid #c4b28e;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .client-card {
+    background: var(--teal);
+    color: #f7f3e8;
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .client-card .name { font-weight: 700; font-size: 13px; }
+  .client-card .req { font-size: 11px; opacity: .92; margin-top: 3px; }
+  .axes-grid { display: grid; gap: 7px; }
+  .axis { display: grid; gap: 3px; }
+  .axis-head { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; }
+  .meter-bg {
+    height: 8px;
+    background: #dfd3ba;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,.15);
+  }
+  .meter-fill { height: 100%; transition: width .15s ease; }
+  .status-box {
+    margin-top: auto;
+    background: #efe3ca;
+    border-radius: 8px;
+    padding: 7px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .palette-bar {
+    background: #e5d6b7;
+    border: 2px solid #b8a378;
+    border-radius: 12px;
+    padding: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .item-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    padding: 6px 9px;
+    border-radius: 9px;
+    border: 2px solid var(--ink);
+    background: #fffaf0;
+    cursor: pointer;
+    min-width: 128px;
+  }
+  .item-card.selected { background: var(--mustard); }
+  .item-card strong { font-size: 12px; }
+  .item-card span { font-size: 10px; color: #4c463c; }
+
+  /* 390x844 スマホ縦画面：部屋＋4軸＋パレットを1画面に畳む */
+  @media (max-width: 640px) {
+    body { padding: 6px; }
+    .app { padding: 8px; gap: 6px; border-width: 3px; }
+    .title h1 { font-size: 15px; }
+    .title small { display: none; }
+    .bar-actions button, .bar-actions select { padding: 4px 7px; font-size: 11px; }
+    .main { grid-template-columns: 1fr; gap: 6px; }
+    canvas { height: 270px; }
+    .hud { padding: 8px; gap: 6px; }
+    .axes-grid { grid-template-columns: repeat(2, 1fr); gap: 5px 8px; }
+    .status-box { font-size: 10px; padding: 5px 7px; }
+    .palette-bar {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding: 6px;
+      gap: 6px;
+    }
+    .item-card { min-width: 104px; flex: 0 0 auto; padding: 5px 7px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="title">
+      <h1>ATOMIC LOUNGE</h1>
+      <small>FORM FOLLOWS ORBIT — v0.3</small>
+    </div>
+    <div class="bar-actions">
+      <select id="roomSelect"></select>
+      <button id="modeBtn" class="active">配置</button>
+      <button id="rotateBtn">回転(R)</button>
+      <button id="clearBtn">初期化</button>
+      <button id="evalBtn" class="primary">判定</button>
+      <button id="postcardBtn" class="teal" disabled>POSTCARD</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="stage-wrap">
+      <canvas id="stage" width="840" height="460"></canvas>
+    </div>
+    <aside class="hud">
+      <div class="client-card">
+        <div id="clientName" class="name"></div>
+        <div id="clientReq" class="req"></div>
+      </div>
+      <div id="axesWrap" class="axes-grid"></div>
+      <div id="statusBox" class="status-box">家具を選んでタップ配置してください（全軸60以上＋必須タグで判定）。</div>
+    </aside>
+  </div>
+
+  <div id="palette" class="palette-bar"></div>
+</div>
+
+<script>
+const STORAGE_KEY = 'atomic_lounge_save_v1';
+
+// スターバースト時計は正本カタログでは壁掛け（壁1マス）。壁スロット実装までの暫定として床置き・タグ decor のみで扱う
+// 1部屋＝1 JSON カートリッジ（schemaVersion 1.0.0 / weights 合計1.0 / height は low|tall のみ）
+const CARTRIDGES = [
+  {
+    schemaVersion: '1.0.0',
+    id: 'room_001_penthouse_bar',
+    title: '星見のラウンジ',
+    client: '建築家・カトリーヌ',
+    gridSize: { w: 8, h: 8 },
+    doors: [{ x: 0, y: 3 }],
+    windows: [
+      { x: 7, y: 2 },
+      { x: 7, y: 3 },
+      { x: 7, y: 4 }
+    ],
+    requiredTags: ['seating', 'table', 'lighting'],
+    weights: { sightline: 0.25, flow: 0.25, lighting: 0.25, conversation: 0.25 },
+    palette: [
+      { id: 'lounge_chair', name: 'ラウンジチェア', size: { w: 1, h: 1 }, height: 'low', tags: ['seating'], color: '#f5efe2', maxCount: 3 },
+      { id: 'boomerang_table', name: 'ブーメラン・テーブル', size: { w: 2, h: 1 }, height: 'low', tags: ['table'], color: '#8f5b38', maxCount: 1 },
+      { id: 'starburst_lamp', name: 'フロアランプ', size: { w: 1, h: 1 }, height: 'tall', tags: ['lighting'], color: '#e6b85c', maxCount: 2 },
+      { id: 'starburst_clock', name: 'スターバースト時計', size: { w: 1, h: 1 }, height: 'low', tags: ['decor'], color: '#d9a441', maxCount: 1 },
+      { id: 'monstera', name: 'モンステラ鉢', size: { w: 1, h: 1 }, height: 'tall', tags: ['decor'], color: '#3b7a57', maxCount: 2 },
+      { id: 'sofa', name: 'ツートーンソファ', size: { w: 2, h: 1 }, height: 'low', tags: ['seating'], color: '#2d6f73', maxCount: 1 }
+    ]
+  },
+  {
+    schemaVersion: '1.0.0',
+    id: 'room_002_orbit_salon',
+    title: '軌道サロン',
+    client: '天体写真家・レオ',
+    gridSize: { w: 8, h: 7 },
+    doors: [{ x: 3, y: 0 }],
+    windows: [
+      { x: 7, y: 2 },
+      { x: 7, y: 3 },
+      { x: 7, y: 4 }
+    ],
+    requiredTags: ['seating', 'table', 'lighting'],
+    weights: { sightline: 0.25, flow: 0.25, lighting: 0.25, conversation: 0.25 },
+    palette: [
+      { id: 'lounge_chair', name: 'ラウンジチェア', size: { w: 1, h: 1 }, height: 'low', tags: ['seating'], color: '#d96b52', maxCount: 3 },
+      { id: 'boomerang_table', name: 'ブーメラン・テーブル', size: { w: 2, h: 1 }, height: 'low', tags: ['table'], color: '#7a4d30', maxCount: 2 },
+      { id: 'starburst_lamp', name: 'フロアランプ', size: { w: 1, h: 1 }, height: 'tall', tags: ['lighting'], color: '#f2c96b', maxCount: 2 },
+      { id: 'starburst_clock', name: 'スターバースト時計', size: { w: 1, h: 1 }, height: 'low', tags: ['decor'], color: '#e0a946', maxCount: 1 },
+      { id: 'monstera', name: 'モンステラ鉢', size: { w: 1, h: 1 }, height: 'tall', tags: ['decor'], color: '#2f6f52', maxCount: 2 },
+      { id: 'sofa', name: 'ツートーンソファ', size: { w: 2, h: 1 }, height: 'low', tags: ['seating'], color: '#3a6f8f', maxCount: 2 }
+    ]
+  }
+];
+
+// 標準 nono-sfx 差し替え口（発火点: place / rotate / postcard は維持）
+const nonoSfx = window.nonoSfx || {
+  _ctx: null,
+  _beep(freq, dur, type = 'triangle', gain = 0.06, delay = 0) {
+    try {
+      if (!this._ctx) this._ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const c = this._ctx;
+      if (c.state === 'suspended') c.resume();
+      const t0 = c.currentTime + delay;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(gain, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(c.destination);
+      o.start(t0);
+      o.stop(t0 + dur);
+    } catch {}
+  },
+  play(key) {
+    const audio = window.__nonoSfxBank?.[key];
+    if (audio) {
+      const node = audio.cloneNode();
+      node.play().catch(() => {});
+      return;
+    }
+    // 標準セット未接続時の内蔵音（発火点は place / rotate / postcard）
+    if (key === 'place') this._beep(640, 0.06, 'triangle', 0.06);
+    else if (key === 'rotate') this._beep(480, 0.05, 'sine', 0.05);
+    else if (key === 'postcard') { this._beep(1250, 0.05, 'square', 0.04); this._beep(840, 0.09, 'square', 0.04, 0.07); }
+  },
+  place() { this.play('place'); },
+  rotate() { this.play('rotate'); },
+  postcard() { this.play('postcard'); }
+};
+
+let saveData = loadSave();
+let roomIdx = saveData.lastRoomIdx || 0;
+let selectedId = CARTRIDGES[roomIdx].palette[0].id;
+let rotation = 0;
+let mode = 'place'; // 'place' | 'remove'
+let placed = [];
+let hoverCell = null;
+let clearedThisRoom = false;
+
+function loadSave() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { records: {}, lastRoomIdx: 0 }; }
+  catch { return { records: {}, lastRoomIdx: 0 }; }
+}
+function persistSave() {
+  saveData.lastRoomIdx = roomIdx;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+}
+
+function specOf(room, typeId) { return room.palette.find(p => p.id === typeId); }
+function dimsOf(spec, rot) { return (rot % 2 === 1) ? { w: spec.size.h, h: spec.size.w } : { w: spec.size.w, h: spec.size.h }; }
+
+function occupiedMap(room) {
+  const map = new Map();
+  placed.forEach((p, i) => {
+    const d = dimsOf(specOf(room, p.typeId), p.rot);
+    for (let dx = 0; dx < d.w; dx++) for (let dy = 0; dy < d.h; dy++) map.set(`${p.x + dx},${p.y + dy}`, i);
+  });
+  return map;
+}
+
+function canPlace(room, typeId, x, y, rot) {
+  const spec = specOf(room, typeId);
+  const d = dimsOf(spec, rot);
+  if (x < 0 || y < 0 || x + d.w > room.gridSize.w || y + d.h > room.gridSize.h) return false;
+  if (placed.filter(p => p.typeId === typeId).length >= spec.maxCount) return false;
+  const occ = occupiedMap(room);
+  for (let dx = 0; dx < d.w; dx++) for (let dy = 0; dy < d.h; dy++) if (occ.has(`${x + dx},${y + dy}`)) return false;
+  return true;
+}
+
+function cellsOf(room, p) {
+  const d = dimsOf(specOf(room, p.typeId), p.rot);
+  const cells = [];
+  for (let dx = 0; dx < d.w; dx++) for (let dy = 0; dy < d.h; dy++) cells.push({ x: p.x + dx, y: p.y + dy });
+  return cells;
+}
+function cheb(a, b) { return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)); }
+
+function lineCells(a, b) {
+  const cells = new Set();
+  const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) || 1;
+  for (let s = 1; s < steps; s++) {
+    cells.add(`${Math.round(a.x + (b.x - a.x) * (s / steps))},${Math.round(a.y + (b.y - a.y) * (s / steps))}`);
+  }
+  return cells;
+}
+
+function computeScores(room) {
+  const occ = occupiedMap(room);
+  const { w, h } = room.gridSize;
+
+  // 1. 視線の抜け：重複排除した家具インデックスごとに tall を1回だけ減点
+  const sightCells = new Set();
+  room.doors.forEach(d => room.windows.forEach(win => lineCells(d, win).forEach(k => sightCells.add(k))));
+  const hitFurniture = new Set();
+  sightCells.forEach(k => {
+    const idx = occ.get(k);
+    if (idx !== undefined && specOf(room, placed[idx].typeId).height === 'tall') hitFurniture.add(idx);
+  });
+  const sightline = Math.max(0, 100 - hitFurniture.size * 20);
+
+  // 2. 動線：出入口から幅1セル以上の空き経路で到達できる座席・窓辺の割合
+  const door = room.doors[0] || { x: 0, y: 0 };
+  const visited = new Set([`${door.x},${door.y}`]);
+  const q = [door];
+  while (q.length) {
+    const cur = q.shift();
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy]) => {
+      const nx = cur.x + dx, ny = cur.y + dy, key = `${nx},${ny}`;
+      if (nx>=0 && ny>=0 && nx<w && ny<h && !visited.has(key) && !occ.has(key)) {
+        visited.add(key); q.push({ x: nx, y: ny });
+      }
+    });
+  }
+  const targets = [
+    ...placed.filter(p => specOf(room, p.typeId).tags.includes('seating')).map(p => ({ x: p.x, y: p.y })),
+    ...room.windows.map(win => ({ x: Math.max(0, win.x - 1), y: win.y }))
+  ];
+  let reachable = 0;
+  targets.forEach(t => {
+    const nearReachable = [[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => visited.has(`${t.x+dx},${t.y+dy}`));
+    if (nearReachable) reachable++;
+  });
+  const flow = targets.length === 0 ? 60 : Math.round((reachable / targets.length) * 100);
+
+  // 3. 採光：窓からチェビシェフ距離2以内の作業・読書家具（タグ seating/table）で加点、
+  //    窓に隣接（同距離1以内）して塞ぐ tall 家具で減点。距離は占有セル同士の最短で測る
+  let lighting = 50;
+  placed.forEach(p => {
+    const spec = specOf(room, p.typeId);
+    const cells = cellsOf(room, p);
+    const minCheb = Math.min(...cells.flatMap(c => room.windows.map(win => cheb(c, win))));
+    if (minCheb <= 2 && (spec.tags.includes('seating') || spec.tags.includes('table'))) lighting += 18;
+    if (spec.height === 'tall' && minCheb <= 1) lighting -= 20;
+  });
+  lighting = Math.max(0, Math.min(100, lighting));
+
+  // 4. 会話距離：椅子とテーブルの距離1〜2セルで加点（座席同士の加点はなし）
+  const seats = placed.filter(p => specOf(room, p.typeId).tags.includes('seating'));
+  const tables = placed.filter(p => specOf(room, p.typeId).tags.includes('table'));
+  let pairs = 0;
+  seats.forEach(s => {
+    const sCells = cellsOf(room, s);
+    if (tables.some(t => {
+      const tCells = cellsOf(room, t);
+      const dist = Math.min(...sCells.flatMap(a => tCells.map(b => cheb(a, b))));
+      return dist >= 1 && dist <= 2;
+    })) pairs++;
+  });
+  const conversation = Math.max(0, Math.min(100, 20 + pairs * 30));
+
+  const wt = room.weights || { sightline: 0.25, flow: 0.25, lighting: 0.25, conversation: 0.25 };
+  const weighted = Math.round(
+    sightline * wt.sightline + flow * wt.flow + lighting * wt.lighting + conversation * wt.conversation
+  );
+  const presentTags = new Set(placed.flatMap(p => specOf(room, p.typeId).tags));
+  const missingTags = room.requiredTags.filter(t => !presentTags.has(t));
+  return { sightline, flow, lighting, conversation, weighted, missingTags };
+}
+
+// 動的スケールで部屋をキャンバスに大きく収める
+function getMetric(room, canvas) {
+  const span = Math.max(room.gridSize.w, room.gridSize.h);
+  const tileW = Math.min(72, Math.max(32, Math.floor((canvas.width * 0.68) / span)));
+  const tileH = Math.round(tileW * 0.52);
+  const originX = canvas.width * 0.5;
+  const originY = Math.max(46, canvas.height * 0.22);
+  return { tileW, tileH, originX, originY };
+}
+function gridToIso(m, gx, gy) {
+  return { x: m.originX + (gx - gy) * (m.tileW / 2), y: m.originY + (gx + gy) * (m.tileH / 2) };
+}
+function isoToGrid(room, m, px, py) {
+  const dx = px - m.originX, dy = py - m.originY;
+  const gx = Math.floor((dx / (m.tileW / 2) + dy / (m.tileH / 2)) / 2);
+  const gy = Math.floor((dy / (m.tileH / 2) - dx / (m.tileW / 2)) / 2);
+  if (gx < 0 || gy < 0 || gx >= room.gridSize.w || gy >= room.gridSize.h) return null;
+  return { x: gx, y: gy };
+}
+
+function drawDiamond(ctx, m, gx, gy, fill, stroke = 'rgba(30,35,36,.28)') {
+  const p = gridToIso(m, gx, gy);
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+  ctx.lineTo(p.x + m.tileW / 2, p.y + m.tileH / 2);
+  ctx.lineTo(p.x, p.y + m.tileH);
+  ctx.lineTo(p.x - m.tileW / 2, p.y + m.tileH / 2);
+  ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke();
+}
+
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const c = v => Math.max(0, Math.min(255, v + amt));
+  return `rgb(${c((n>>16)&255)},${c((n>>8)&255)},${c(n&255)})`;
+}
+
+function drawBox(ctx, m, x, y, w, h, heightPx, color) {
+  const top = gridToIso(m, x, y);
+  const right = gridToIso(m, x + w, y);
+  const front = gridToIso(m, x + w, y + h);
+  const left = gridToIso(m, x, y + h);
+
+  ctx.beginPath();
+  ctx.moveTo(left.x, left.y + m.tileH / 2); ctx.lineTo(front.x, front.y + m.tileH / 2);
+  ctx.lineTo(front.x, front.y + m.tileH / 2 - heightPx); ctx.lineTo(left.x, left.y + m.tileH / 2 - heightPx);
+  ctx.closePath(); ctx.fillStyle = shade(color, -18); ctx.fill(); ctx.strokeStyle = '#1e2324'; ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(front.x, front.y + m.tileH / 2); ctx.lineTo(right.x, right.y + m.tileH / 2);
+  ctx.lineTo(right.x, right.y + m.tileH / 2 - heightPx); ctx.lineTo(front.x, front.y + m.tileH / 2 - heightPx);
+  ctx.closePath(); ctx.fillStyle = shade(color, -34); ctx.fill(); ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y - heightPx); ctx.lineTo(right.x, right.y - heightPx);
+  ctx.lineTo(front.x, front.y + m.tileH - heightPx); ctx.lineTo(left.x, left.y + m.tileH - heightPx);
+  ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.stroke();
+}
+
+function render() {
+  const room = CARTRIDGES[roomIdx];
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const m = getMetric(room, canvas);
+
+  // 曲面壁（奥行きウォール＋ガラス窓）
+  const backStart = gridToIso(m, 0, 0);
+  const backRight = gridToIso(m, room.gridSize.w, 0);
+  const backLeft = gridToIso(m, 0, room.gridSize.h);
+  const wallH = Math.round(m.tileH * 2.1);
+
+  ctx.beginPath();
+  ctx.moveTo(backLeft.x, backLeft.y + m.tileH / 2);
+  ctx.quadraticCurveTo(backStart.x, backStart.y - m.tileH * 0.4, backRight.x, backRight.y + m.tileH / 2);
+  ctx.lineTo(backRight.x, backRight.y + m.tileH / 2 - wallH);
+  ctx.quadraticCurveTo(backStart.x, backStart.y - m.tileH * 0.4 - wallH, backLeft.x, backLeft.y + m.tileH / 2 - wallH);
+  ctx.closePath();
+  ctx.fillStyle = '#5a3e2b';
+  ctx.fill();
+
+  // 壁面上の窓ガラス
+  room.windows.forEach(win => {
+    const p = gridToIso(m, win.x + 0.5, win.y);
+    ctx.fillStyle = '#9fe2ee';
+    ctx.fillRect(p.x - m.tileW * 0.22, p.y - wallH * 0.65, m.tileW * 0.44, wallH * 0.48);
+    ctx.strokeStyle = '#1e2324';
+    ctx.strokeRect(p.x - m.tileW * 0.22, p.y - wallH * 0.65, m.tileW * 0.44, wallH * 0.48);
+  });
+
+  // 床タイル
+  for (let x = 0; x < room.gridSize.w; x++) {
+    for (let y = 0; y < room.gridSize.h; y++) {
+      drawDiamond(ctx, m, x, y, (x + y) % 2 === 0 ? '#f7f1e3' : '#ece2cc');
+    }
+  }
+  room.doors.forEach(d => drawDiamond(ctx, m, d.x, d.y, '#e6b85c', '#1e2324'));
+
+  // タップ／ホバー時の配置プレビュー
+  if (hoverCell && mode === 'place') {
+    const spec = specOf(room, selectedId);
+    const d = dimsOf(spec, rotation);
+    const ok = canPlace(room, selectedId, hoverCell.x, hoverCell.y, rotation);
+    for (let dx = 0; dx < d.w; dx++) for (let dy = 0; dy < d.h; dy++) {
+      drawDiamond(ctx, m, hoverCell.x + dx, hoverCell.y + dy, ok ? 'rgba(46,168,120,.35)' : 'rgba(201,74,56,.35)', '#1e2324');
+    }
+  }
+
+  // 家具描画（low / tall の2値のみ）
+  const sorted = [...placed].sort((a, b) => (a.x + a.y) - (b.x + b.y));
+  sorted.forEach(p => {
+    const spec = specOf(room, p.typeId);
+    const d = dimsOf(spec, p.rot);
+    const hPx = spec.height === 'tall' ? Math.round(m.tileH * 1.75) : Math.round(m.tileH * 0.68);
+    drawBox(ctx, m, p.x, p.y, d.w, d.h, hPx, spec.color);
+  });
+
+  // 4軸HUD
+  const s = computeScores(room);
+  const axes = [['視線の抜け', s.sightline], ['動線', s.flow], ['採光', s.lighting], ['会話距離', s.conversation]];
+  const wrap = document.getElementById('axesWrap');
+  wrap.innerHTML = '';
+  axes.forEach(([label, val]) => {
+    const color = val >= 75 ? 'var(--ok)' : val >= 60 ? 'var(--warn)' : 'var(--bad)';
+    const el = document.createElement('div');
+    el.className = 'axis';
+    el.innerHTML = `<div class="axis-head"><span>${label}</span><span>${val}</span></div>
+      <div class="meter-bg"><div class="meter-fill" style="width:${val}%;background:${color};"></div></div>`;
+    wrap.appendChild(el);
+  });
+
+  const best = saveData.records[room.id];
+  document.getElementById('clientName').textContent = `${room.title} — ${room.client}`;
+  document.getElementById('clientReq').textContent = `必須: 座席/卓/照明 (各60以上)` + (best ? ` | BEST ${best.rank}` : '');
+  document.getElementById('postcardBtn').disabled = !clearedThisRoom;
+
+  const pal = document.getElementById('palette');
+  pal.innerHTML = '';
+  room.palette.forEach(item => {
+    const cnt = placed.filter(p => p.typeId === item.id).length;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'item-card' + (selectedId === item.id && mode === 'place' ? ' selected' : '');
+    btn.innerHTML = `<strong>${item.name}</strong><span>${item.size.w}×${item.size.h} | ${cnt}/${item.maxCount}</span>`;
+    btn.onclick = () => { mode = 'place'; selectedId = item.id; updateModeBtn(); render(); };
+    pal.appendChild(btn);
+  });
+}
+
+function updateModeBtn() {
+  const b = document.getElementById('modeBtn');
+  b.textContent = mode === 'place' ? '配置' : '撤去';
+  b.classList.toggle('active', mode === 'place');
+}
+function setStatus(msg) { document.getElementById('statusBox').textContent = msg; }
+
+const stage = document.getElementById('stage');
+function pointerCell(e) {
+  const r = stage.getBoundingClientRect();
+  const px = (e.clientX - r.left) * (stage.width / r.width);
+  const py = (e.clientY - r.top) * (stage.height / r.height);
+  return isoToGrid(CARTRIDGES[roomIdx], getMetric(CARTRIDGES[roomIdx], stage), px, py);
+}
+stage.onpointermove = e => { hoverCell = pointerCell(e); render(); };
+stage.onpointerleave = () => { hoverCell = null; render(); };
+stage.onpointerdown = e => {
+  hoverCell = pointerCell(e);
+  if (!hoverCell) return;
+  const room = CARTRIDGES[roomIdx];
+  if (mode === 'remove') {
+    const idx = placed.findIndex(p => {
+      const d = dimsOf(specOf(room, p.typeId), p.rot);
+      return hoverCell.x >= p.x && hoverCell.x < p.x + d.w && hoverCell.y >= p.y && hoverCell.y < p.y + d.h;
+    });
+    if (idx >= 0) { placed.splice(idx, 1); clearedThisRoom = false; render(); }
+    return;
+  }
+  if (canPlace(room, selectedId, hoverCell.x, hoverCell.y, rotation)) {
+    placed.push({ typeId: selectedId, x: hoverCell.x, y: hoverCell.y, rot: rotation });
+    clearedThisRoom = false;
+    nonoSfx.place();
+    render();
+  } else {
+    setStatus('配置不可（重複・範囲外・上限超過）。');
+  }
+};
+
+window.addEventListener('keydown', e => {
+  if (e.key.toLowerCase() === 'r') { rotation = (rotation + 1) % 4; nonoSfx.rotate(); setStatus(`回転 ${rotation * 90}°`); }
+});
+document.getElementById('rotateBtn').onclick = () => { rotation = (rotation + 1) % 4; nonoSfx.rotate(); setStatus(`回転 ${rotation * 90}°`); };
+document.getElementById('modeBtn').onclick = () => { mode = mode === 'place' ? 'remove' : 'place'; updateModeBtn(); render(); };
+document.getElementById('clearBtn').onclick = () => { placed = []; clearedThisRoom = false; render(); };
+
+document.getElementById('evalBtn').onclick = () => {
+  const room = CARTRIDGES[roomIdx];
+  const s = computeScores(room);
+  const minAxis = Math.min(s.sightline, s.flow, s.lighting, s.conversation);
+  if (placed.length === 0 || s.missingTags.length > 0) {
+    clearedThisRoom = false;
+    setStatus(`未達：必須タグ不足 (${s.missingTags.join(', ') || '空室'})`);
+    render(); return;
+  }
+  if (minAxis < 60) {
+    clearedThisRoom = false;
+    setStatus(`未達：最低軸 ${minAxis} (60以上必要)`);
+    render(); return;
+  }
+  clearedThisRoom = true;
+  const rank = s.weighted >= 85 ? 'S' : s.weighted >= 70 ? 'A' : 'B';
+  const prev = saveData.records[room.id];
+  const order = { S: 3, A: 2, B: 1 };
+  if (!prev || order[rank] > order[prev.rank]) {
+    saveData.records[room.id] = { rank, score: s.weighted };
+    persistSave();
+  }
+  setStatus(`合格 RANK ${rank} (SCORE ${s.weighted}) — POSTCARD出力可`);
+  render();
+};
+
+document.getElementById('postcardBtn').onclick = () => {
+  if (!clearedThisRoom) { setStatus('完成判定を通過した部屋のみ出力できます。'); return; }
+  const room = CARTRIDGES[roomIdx];
+  const s = computeScores(room);
+  const out = document.createElement('canvas');
+  out.width = 920; out.height = 560;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#f4ead5'; ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(stage, 40, 34, 840, 460);
+  ctx.fillStyle = '#1e2324'; ctx.font = 'bold 20px sans-serif';
+  ctx.fillText(`${room.title} — ${room.client} | SCORE ${s.weighted}`, 44, 528);
+  const a = document.createElement('a');
+  a.download = `${room.id}_postcard.png`;
+  a.href = out.toDataURL('image/png');
+  a.click();
+  nonoSfx.postcard();
+  setStatus('ポストカードPNGを保存しました。');
+};
+
+const sel = document.getElementById('roomSelect');
+CARTRIDGES.forEach((r, i) => {
+  const o = document.createElement('option');
+  o.value = i; o.textContent = r.title;
+  sel.appendChild(o);
+});
+sel.onchange = () => {
+  roomIdx = Number(sel.value);
+  selectedId = CARTRIDGES[roomIdx].palette[0].id;
+  placed = [];
+  clearedThisRoom = false;
+  persistSave();
+  render();
+};
+sel.value = roomIdx;
+render();
+</script>
+</body>
+</html>
